@@ -60,7 +60,7 @@
         "name": "Address"
       },
       "total_ttc": {
-        "name": "Monthly bill (incl. tax)"
+        "name": "Latest available bill (incl. tax)"
       },
       "cumulative_total_ttc": {
         "name": "Total paid (incl. tax, cumulative)"
@@ -114,7 +114,7 @@
         "name": "Cost this month"
       },
       "cout_mois_precedent": {
-        "name": "Cost last month"
+        "name": "Estimated next bill (incl. tax)"
       },
       "cout_dernier_jour": {
         "name": "Cost last day"
