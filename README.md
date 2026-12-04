@@ -114,7 +114,11 @@ Les montants proviennent de l'historique de facturation de l'espace client (`tot
 - Les factures ne donnent pas leur date d'émission : chaque mois est daté du **1er du mois à 00h00 (heure de Paris)**.
 - La facture d'un mois est généralement émise **au début du mois suivant** (vers le 2) et porte sur la **consommation du mois précédent** : pensez-y si vous rapprochez factures et consommations.
 - *Dernière facture disponible TTC* est un compteur remis à zéro chaque mois (`last_reset`), et *Total payé TTC (cumul)* un total qui ne fait que croître : tous deux utilisent la classe d'état `total`. Les trois totaux annuels n'enregistrent pas de statistiques.
+<<<<<<< HEAD
 - Les années civiles sont celles de l'heure de Paris ; le passage au 1er janvier n'est pris en compte qu'à la relecture suivante (le 1er janvier à 8 h).
+=======
+- Les années civiles sont celles de l'heure de Paris ; le passage au 1er janvier n'est pris en compte qu'à la mise à jour suivante (24 h au plus).
+>>>>>>> c1a2c923693b872af43dfc0e75cf39fd3e804546
 - La facturation est rattachée à un **groupe de facturation**, pas à un PDL : si plusieurs PDL de votre compte en partagent un, chacun affichera le même montant.
 - L'intégration dépend du composant `recorder` (activé par défaut dans Home Assistant).
 
@@ -127,7 +131,11 @@ Lus sur la page **« Conso »** de l'espace client (`data-consommations`, la mê
 | Consommation HP / HC / totale **du mois** | kWh du mois en cours (`total` avec `last_reset` le 1er du mois : une correction à la baisse du site ne crée pas de pic dans les statistiques) |
 | Consommation HP / HC / totale **du mois précédent** | kWh du mois dernier |
 | Consommation HP / HC / totale **du dernier jour** | dernier jour transmis par Enedis (J-1, parfois J-2) ; la date est dans l'attribut `debut` |
+<<<<<<< HEAD
 | **Coût du mois** / du dernier jour | en €, calculé par La Belle Énergie jour par jour (HP + HC + abonnement), détail en attributs ; le coût du mois est lui aussi un `total` remis à zéro le 1er |
+=======
+| **Coût du mois** / du dernier jour | en €, calculé par La Belle Énergie jour par jour (HP + HC + abonnement), détail en attributs |
+>>>>>>> c1a2c923693b872af43dfc0e75cf39fd3e804546
 | **Estimation de la prochaine facture TTC** | coût du mois précédent calculé par La Belle Énergie (même calcul) : c'est une estimation, en attendant la vraie facture (publiée vers le 2 du mois) |
 | **Consommation des 12 derniers mois (historique)** | kWh des 12 derniers mois complets ; l'attribut `mois` contient **chaque mois des 2 dernières années** (`hp_kwh`, `hc_kwh`, `total_kwh`, `part_hc`, `hp_eur`, `hc_eur`, `abonnement_eur`, `total_eur`) |
 | Part des heures creuses du mois | en % |
@@ -217,8 +225,11 @@ pytest
 
 ## Historique des versions
 
+<<<<<<< HEAD
 - **0.3.0** — consommation et coût du mois en `total` avec remise à zéro le 1er (une correction à la baisse du site ne crée plus de pic dans les statistiques) ; une erreur de lecture des factures ou de la consommation garde les dernières valeurs au lieu de rendre les capteurs indisponibles ; relectures à heures fixes (8 h, 11 h, 14 h, 20 h) au lieu de toutes les 6 h ; diagnostics téléchargeables (données personnelles masquées) ; README : coût dans le tableau Énergie avec une source Linky en statistiques externes.
 
+=======
+>>>>>>> c1a2c923693b872af43dfc0e75cf39fd3e804546
 - **0.2.2** — noms plus clairs : « Facture mensuelle TTC » devient « Dernière facture disponible TTC », « Coût du mois précédent » devient « Estimation de la prochaine facture TTC ». Les identifiants des entités existantes ne changent pas.
 - **0.2.0** — consommation HP / HC (jour, mois, mois précédent, historique sur 2 ans), coût calculé par La Belle Énergie, part des heures creuses, température, nom de l'offre, changement de tarif annoncé, historique des factures avec leur détail.
 - **0.1.0** — tarifs, prix actuel du kWh, heures creuses (capteur binaire et calendrier), factures et totaux.

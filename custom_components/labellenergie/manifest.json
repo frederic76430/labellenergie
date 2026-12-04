@@ -13,5 +13,9 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/frederic76430/labellenergie/issues",
   "requirements": [],
+<<<<<<< HEAD
   "version": "0.3.0"
+=======
+  "version": "0.2.2"
+>>>>>>> c1a2c923693b872af43dfc0e75cf39fd3e804546
 }
