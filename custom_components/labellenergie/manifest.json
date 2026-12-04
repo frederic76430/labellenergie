@@ -1,6 +1,9 @@
 {
   "domain": "labellenergie",
   "name": "La Belle Énergie",
+  "categories": [
+    "energy.energy_prices"
+  ],
   "codeowners": [
     "@frederic76430"
   ],
