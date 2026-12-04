@@ -60,7 +60,7 @@
         "name": "Prix actuel du kWh"
       },
       "total_ttc": {
-        "name": "Facture mensuelle TTC"
+        "name": "Dernière facture disponible TTC"
       },
       "cumulative_total_ttc": {
         "name": "Total payé TTC (cumul)"
@@ -114,7 +114,7 @@
         "name": "Coût du mois"
       },
       "cout_mois_precedent": {
-        "name": "Coût du mois précédent"
+        "name": "Estimation de la prochaine facture TTC"
       },
       "cout_dernier_jour": {
         "name": "Coût du dernier jour"

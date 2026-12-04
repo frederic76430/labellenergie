@@ -311,6 +311,9 @@ class LabellenergieConsoDescription(SensorEntityDescription):
 
     value_fn: Callable[[dict[str, Any]], Any]
     attrs_fn: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None
+    # Total du mois en cours : remis à zéro le 1er (last_reset). Une correction à la baisse
+    # du site est comptée comme une baisse, pas comme une remise à zéro (pas de pic).
+    mensuel: bool = False
 
 
 _KWH = {
@@ -325,12 +328,13 @@ def _val(c: Conso | None, champ: str) -> float | None:
 
 
 SENSORS_CONSO: tuple[LabellenergieConsoDescription, ...] = (
-    # Mois en cours (remis à zéro le 1er : total_increasing)
+    # Mois en cours (remis à zéro le 1er : total + last_reset)
     *(
         LabellenergieConsoDescription(
             key=f"conso_mois_{champ}",
             translation_key=f"conso_mois_{champ}",
-            state_class=SensorStateClass.TOTAL_INCREASING,
+            state_class=SensorStateClass.TOTAL,
+            mensuel=True,
             value_fn=lambda pdl, champ=champ: _val(_mois_conso(pdl, 0), champ),
             attrs_fn=lambda pdl: _attrs_periode(_mois_conso(pdl, 0)),
             **_KWH,
@@ -366,7 +370,8 @@ SENSORS_CONSO: tuple[LabellenergieConsoDescription, ...] = (
         device_class=SensorDeviceClass.MONETARY,
         native_unit_of_measurement=UNITE_EUR,
         suggested_display_precision=2,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        mensuel=True,
         value_fn=lambda pdl: _val(_cout_mois(pdl, 0), "total"),
         attrs_fn=lambda pdl: _attrs_cout(_cout_mois(pdl, 0)),
     ),
@@ -577,6 +582,13 @@ class LabellenergieConsoSensor(LabellenergieEntity, SensorEntity):
     def native_value(self) -> Any:
         pdl = self._pdl
         return self.entity_description.value_fn(pdl) if pdl else None
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """1er du mois en cours à minuit (heure de Paris) pour les totaux du mois."""
+        if not self.entity_description.mensuel:
+            return None
+        return debut_mois_utc(debut_mois(_aujourdhui()))
 
     @property
     def _a_une_valeur(self) -> bool:

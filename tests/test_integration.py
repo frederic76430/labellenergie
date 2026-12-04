@@ -210,9 +210,10 @@ async def test_totaux_annuels_au_changement_d_annee(
     assert float(_state(hass, NUMERO, "total_annee_en_cours").state) == 0.0
     assert float(_state(hass, NUMERO, "total_annee_passee").state) == 16.0
     freezer.move_to("2028-06-01T12:00:00+02:00")
-    async_fire_time_changed(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    # rafraîchissement 24 h plus tard, deux ans après : plus de facture en 2027
+    # relecture deux ans après : plus de facture en 2027
     assert _state(hass, NUMERO, "total_annee_passee").state == "unavailable"
     assert float(_state(hass, NUMERO, "total_annee_en_cours").state) == 0.0
 
@@ -443,7 +444,8 @@ async def test_consommation_temperature_offre(hass, freezer, get_pdls):
     total = _state(hass, NUMERO, "conso_mois_total")
     assert float(total.state) == 11.186
     assert total.attributes["unit_of_measurement"] == "kWh"
-    assert total.attributes["state_class"] == "total_increasing"
+    assert total.attributes["state_class"] == "total"
+    assert total.attributes["last_reset"] == "2026-09-30T22:00:00+00:00"
     assert float(_state(hass, NUMERO, "conso_mois_precedent_total").state) == 200.0
     assert float(_state(hass, NUMERO, "part_hc_mois").state) == 71.8
     # dernier jour = le 13 (le 14 n'est pas encore transmis)
@@ -506,3 +508,57 @@ async def test_historique(hass, freezer, get_pdls):
     assert list(mois) == ["2026-09", "2026-10"]  # août vide ignoré
     assert mois["2026-09"]["hp_kwh"] == 50.0 and mois["2026-09"]["total_eur"] == 46.56
     assert "total_eur" not in mois["2026-10"]
+
+
+async def test_erreur_partielle_garde_les_valeurs(hass, freezer, get_pdls):
+    """Factures ou consommation en échec : les valeurs précédentes sont gardées."""
+    freezer.move_to("2026-10-15T12:00:00+02:00")
+    entry = await _setup(hass, get_pdls, deepcopy(PDLS))
+    pdls = deepcopy(PDLS)
+    pdls[NUMERO]["factures"] = None
+    pdls[NUMERO]["consommations"] = {**CONSO, "mois": None}
+    get_pdls.return_value = pdls
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert float(_state(hass, NUMERO, "total_ttc").state) == 0.0
+    assert _state(hass, NUMERO, "total_ttc").attributes["mois"] == "2026-10"
+    assert float(_state(hass, NUMERO, "conso_mois_total").state) == 11.186
+
+
+async def test_relectures_a_heures_fixes(hass, freezer, get_pdls):
+    from datetime import timedelta
+
+    from custom_components.labellenergie import minute_de_relecture
+
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-10-15T09:00:00+02:00")
+    entry = await _setup(hass, get_pdls, deepcopy(PDLS))
+    appels = get_pdls.call_count
+    minute = minute_de_relecture(entry.entry_id)
+    # 10 h : pas de relecture
+    freezer.move_to(f"2026-10-15T10:{minute:02d}:00+02:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert get_pdls.call_count == appels
+    # 11 h : relecture
+    freezer.move_to(f"2026-10-15T11:{minute:02d}:00+02:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert get_pdls.call_count == appels + 1
+
+
+async def test_diagnostics_sans_donnees_personnelles(hass, freezer, get_pdls):
+    import json
+
+    from custom_components.labellenergie.diagnostics import async_get_config_entry_diagnostics
+
+    freezer.move_to("2026-10-15T12:00:00+02:00")
+    entry = await _setup(hass, get_pdls, deepcopy(PDLS))
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    texte = json.dumps(diag)
+    for secret in ("a@b.fr", "pw", NUMERO, "Lilas"):
+        assert secret not in texte
+    pdl = diag["points_de_livraison"][0]
+    assert pdl["offre"]["hp"] == 0.189
+    assert pdl["factures"]["nombre"] == 5
+    assert pdl["consommations"]["mois"]["codes"] == ["111", "112"]

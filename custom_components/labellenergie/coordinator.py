@@ -13,7 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import ApiError, AuthError, LabellenergieClient
-from .const import DOMAIN, UPDATE_INTERVAL
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,7 +36,8 @@ class LabellenergieCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]])
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=UPDATE_INTERVAL,
+            # Pas d'intervalle fixe : relectures à heures fixes (voir __init__.py)
+            update_interval=None,
         )
         self.client = client
 
@@ -49,6 +50,22 @@ class LabellenergieCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]])
             raise UpdateFailed(str(err)) from err
 
         self._notifier_nouveaux_pdl(pdls)
+        return self._garder_les_valeurs_connues(pdls)
+
+    def _garder_les_valeurs_connues(self, pdls: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        """Une lecture qui a échoué (factures ou consommations à None) garde les valeurs
+        précédentes au lieu de rendre les capteurs indisponibles jusqu'à la relecture suivante."""
+        precedent = self.data or {}
+        for numero, pdl in pdls.items():
+            avant = precedent.get(numero) or {}
+            if pdl.get("factures") is None:
+                pdl["factures"] = avant.get("factures") or []
+            conso = pdl.get("consommations")
+            if isinstance(conso, dict):
+                conso_avant = avant.get("consommations") or {}
+                for cle, valeur in conso.items():
+                    if valeur is None and conso_avant.get(cle) is not None:
+                        conso[cle] = conso_avant[cle]
         return pdls
 
     def _notifier_nouveaux_pdl(self, pdls: dict[str, dict[str, Any]]) -> None:

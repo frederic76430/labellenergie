@@ -172,7 +172,7 @@ class LabellenergieClient:
             page += 1
         return pdls
 
-    async def _async_get_factures(self, groupe_id: str) -> list[Facture]:
+    async def _async_get_factures(self, groupe_id: str) -> list[Facture] | None:
         """Historique de facturation d'un groupe de facturation.
 
         Une erreur n'empêche pas la mise à jour des tarifs : seules les entités
@@ -185,7 +185,7 @@ class LabellenergieClient:
             )
         except ApiError as err:
             _LOGGER.warning("Factures indisponibles : %s", err)
-            return []
+            return None
         return parse_factures(data)
 
     async def _async_get_conso(
@@ -235,7 +235,7 @@ class LabellenergieClient:
         resultat: dict[str, dict[str, Any]] = {}
         infos_par_contrat: dict[str, dict[str, Any]] = {}
         conso_par_contrat: dict[str, dict[str, Any]] = {}
-        factures_par_groupe: dict[str, list[Facture]] = {}
+        factures_par_groupe: dict[str, list[Facture] | None] = {}
 
         for pdl_liste in await self._async_liste_pdl():
             numero = pdl_liste["numero"]
@@ -280,7 +280,8 @@ class LabellenergieClient:
                 "nom_offre": libelles.get(offre.get("offreId")),
                 "offre_future": pdl.get("offreFuture"),
                 "repricing": pdl.get("repricing"),
-                "factures": factures_par_groupe.get(groupe_id, []),
+                # None : erreur de lecture (le coordinateur garde alors les factures précédentes)
+                "factures": factures_par_groupe.get(groupe_id, []) if groupe_id else [],
                 "consommations": conso_par_contrat[pdc_contrat_id],
                 "temperatures": self._temperatures,
             }

@@ -42,7 +42,7 @@ Chaque appareil expose les entités suivantes. Toutes sont rangées dans la sect
 | **Prix actuel du kWh** | €/kWh | Prix en vigueur à l'instant présent (voir ci-dessous) |
 | **Heure creuse en cours** | marche / arrêt | Actif pendant les heures creuses (capteur binaire), pratique pour les automatisations. Indisponible pour une offre Base |
 | **Calendrier des heures creuses** | calendrier | Un événement « Heures creuses » par plage horaire, chaque jour. Actif pendant les heures creuses. Indisponible pour une offre Base |
-| **Facture mensuelle TTC** | € | Montant TTC de la dernière facture (attributs `mois`, `total_ht` et le détail : consommation, abonnement, contributions et taxes…) |
+| **Dernière facture disponible TTC** | € | Montant TTC de la dernière facture publiée sur l'espace client (attributs `mois`, `total_ht` et le détail : consommation, abonnement, contributions et taxes…) |
 | **Historique des factures** | nombre | Nombre de factures ; l'attribut `mois` contient chaque facture (`total_ttc`, `total_ht` et le détail) |
 | **Total payé TTC (cumul)** | € | Somme de toutes les factures depuis la première |
 | **Total année passée TTC** | € | Somme des factures de l'année civile précédente |
@@ -98,6 +98,8 @@ L'intégration fournit les **prix**. Pour que le tableau de bord Énergie calcul
 
 Home Assistant multiplie alors chaque consommation par le prix en vigueur au moment où elle a lieu : le passage heures creuses / heures pleines est donc pris en compte automatiquement.
 
+> ⚠️ **Source Linky importée en statistiques externes** (ha-linky, [Conso Enedis](https://github.com/frederic76430/conso-enedis)…) : Home Assistant **grise** « Utiliser une entité avec le prix actuel » et « Utiliser un prix statique » pour ce type de source. Il faut alors une statistique de coût : Conso Enedis (0.2.2 ou plus) l'écrit elle-même (`linky:<PRM>_cost`) à partir des prix HP / HC renseignés dans ses options ; choisissez-la avec **Utiliser une entité de suivi des coûts totaux**. La méthode ci-dessus reste valable pour une source qui est un vrai capteur (passerelle Téléinfo, ESPHome, compteur à pince…).
+
 Remarques :
 
 - Le tableau de bord Énergie n'accepte que les entités dont l'unité est la devise de votre installation suivie de `/kWh` (ici `EUR/kWh`). Vérifiez que la devise est bien l'euro dans **Paramètres → Système → Général**.
@@ -108,11 +110,11 @@ Remarques :
 
 Les montants proviennent de l'historique de facturation de l'espace client (`total_ttc` de chaque mois).
 
-- **Backfill** : à la première création des capteurs *Facture mensuelle TTC* et *Total payé TTC (cumul)*, tout l'historique est importé dans les **statistiques de long terme** de l'entité (un point par mois), pour que les graphiques d'historique et de statistiques remontent jusqu'à votre première facture. Cet import n'est fait **qu'une fois** par entité ; ensuite l'enregistreur de Home Assistant suit l'évolution de l'état. Si vous supprimez les statistiques de l'entité, rechargez l'intégration pour relancer l'import.
+- **Backfill** : à la première création des capteurs *Dernière facture disponible TTC* et *Total payé TTC (cumul)*, tout l'historique est importé dans les **statistiques de long terme** de l'entité (un point par mois), pour que les graphiques d'historique et de statistiques remontent jusqu'à votre première facture. Cet import n'est fait **qu'une fois** par entité ; ensuite l'enregistreur de Home Assistant suit l'évolution de l'état. Si vous supprimez les statistiques de l'entité, rechargez l'intégration pour relancer l'import.
 - Les factures ne donnent pas leur date d'émission : chaque mois est daté du **1er du mois à 00h00 (heure de Paris)**.
 - La facture d'un mois est généralement émise **au début du mois suivant** (vers le 2) et porte sur la **consommation du mois précédent** : pensez-y si vous rapprochez factures et consommations.
-- *Facture mensuelle TTC* est un compteur remis à zéro chaque mois (`last_reset`), et *Total payé TTC (cumul)* un total qui ne fait que croître : tous deux utilisent la classe d'état `total`. Les trois totaux annuels n'enregistrent pas de statistiques.
-- Les années civiles sont celles de l'heure de Paris ; le passage au 1er janvier n'est pris en compte qu'à la mise à jour suivante (24 h au plus).
+- *Dernière facture disponible TTC* est un compteur remis à zéro chaque mois (`last_reset`), et *Total payé TTC (cumul)* un total qui ne fait que croître : tous deux utilisent la classe d'état `total`. Les trois totaux annuels n'enregistrent pas de statistiques.
+- Les années civiles sont celles de l'heure de Paris ; le passage au 1er janvier n'est pris en compte qu'à la relecture suivante (le 1er janvier à 8 h).
 - La facturation est rattachée à un **groupe de facturation**, pas à un PDL : si plusieurs PDL de votre compte en partagent un, chacun affichera le même montant.
 - L'intégration dépend du composant `recorder` (activé par défaut dans Home Assistant).
 
@@ -122,10 +124,11 @@ Lus sur la page **« Conso »** de l'espace client (`data-consommations`, la mê
 
 | Entité | Contenu |
 |---|---|
-| Consommation HP / HC / totale **du mois** | kWh du mois en cours (`total_increasing`, remis à zéro le 1er) |
+| Consommation HP / HC / totale **du mois** | kWh du mois en cours (`total` avec `last_reset` le 1er du mois : une correction à la baisse du site ne crée pas de pic dans les statistiques) |
 | Consommation HP / HC / totale **du mois précédent** | kWh du mois dernier |
 | Consommation HP / HC / totale **du dernier jour** | dernier jour transmis par Enedis (J-1, parfois J-2) ; la date est dans l'attribut `debut` |
-| **Coût du mois** / du mois précédent / du dernier jour | en €, calculé par La Belle Énergie jour par jour (HP + HC + abonnement), détail en attributs |
+| **Coût du mois** / du dernier jour | en €, calculé par La Belle Énergie jour par jour (HP + HC + abonnement), détail en attributs ; le coût du mois est lui aussi un `total` remis à zéro le 1er |
+| **Estimation de la prochaine facture TTC** | coût du mois précédent calculé par La Belle Énergie (même calcul) : c'est une estimation, en attendant la vraie facture (publiée vers le 2 du mois) |
 | **Consommation des 12 derniers mois (historique)** | kWh des 12 derniers mois complets ; l'attribut `mois` contient **chaque mois des 2 dernières années** (`hp_kwh`, `hc_kwh`, `total_kwh`, `part_hc`, `hp_eur`, `hc_eur`, `abonnement_eur`, `total_eur`) |
 | Part des heures creuses du mois | en % |
 | Température moyenne du mois | °C, avec `annee_precedente`, `mois_precedent` et tout l'`historique` en attributs |
@@ -133,7 +136,7 @@ Lus sur la page **« Conso »** de l'espace client (`data-consommations`, la mê
 | **Changement de tarif annoncé** (capteur binaire) | passe à *on* quand l'espace client annonce une nouvelle offre ou un nouveau prix (`offre_future` / `repricing` en attributs) |
 
 - Les codes de période renvoyés par le site sont `111` (heures pleines) et `112` (heures creuses). Un code inconnu est compté dans le total ; les codes bruts sont dans l'attribut `codes`.
-- Une erreur sur la consommation ne rend indisponibles **que** ces capteurs : tarifs et factures restent à jour.
+- Une erreur de lecture de la consommation ou des factures **garde les dernières valeurs connues** jusqu'à la relecture suivante : tarifs et autres capteurs restent à jour. Seule une installation qui n'a encore jamais réussi la lecture affiche « indisponible ».
 - Les coûts sont demandés avec `unit=euros`. Si le site cessait d'accepter ce paramètre, seuls les capteurs de coût deviendraient indisponibles (avertissement dans le journal).
 - La consommation provient d'Enedis : elle arrive avec **un jour de retard** (parfois deux). Le « mois en cours » s'arrête donc à la veille.
 
@@ -177,7 +180,7 @@ Les identifiants d'entités dépendent de votre adresse (et de la pièce attribu
 
 ## Fréquence de mise à jour
 
-- Les tarifs, factures et consommations sont relus **toutes les 6 heures** (Enedis transmet la consommation de la veille dans la matinée), ainsi qu'au démarrage de Home Assistant.
+- Les tarifs, factures et consommations sont relus **à 8 h, 11 h, 14 h et 20 h** (heure de Home Assistant, à une minute propre à chaque installation), ainsi qu'au démarrage de Home Assistant. Enedis transmet la consommation de la veille dans la matinée : elle est en général là dès 8 h ou 11 h.
 - Le **prix actuel du kWh** est recalculé localement à chaque bascule heures creuses / heures pleines, sans appel réseau.
 
 ## Confidentialité
@@ -193,6 +196,8 @@ Les identifiants d'entités dépendent de votre adresse (et de la pièce attribu
 | « Impossible de joindre l'espace client » | Problème réseau ou indisponibilité du site ; réessayez plus tard. |
 | Les entités sont « indisponibles » | Normal si la valeur n'existe pas dans votre offre. Sinon, consultez les journaux. |
 | Plus aucune mise à jour | Le site a peut-être changé son API : consultez les journaux et ouvrez un ticket. |
+
+Pour un ticket, joignez les **diagnostics** : **Paramètres → Appareils et services → La Belle Énergie → ⋮ → Télécharger les diagnostics**. E-mail, mot de passe, adresse et numéro de PDL y sont masqués ; il contient l'offre, le nombre de factures et les périodes de consommation reçues.
 
 Pour activer les journaux détaillés, ajoutez à `configuration.yaml` :
 
@@ -212,6 +217,9 @@ pytest
 
 ## Historique des versions
 
+- **0.3.0** — consommation et coût du mois en `total` avec remise à zéro le 1er (une correction à la baisse du site ne crée plus de pic dans les statistiques) ; une erreur de lecture des factures ou de la consommation garde les dernières valeurs au lieu de rendre les capteurs indisponibles ; relectures à heures fixes (8 h, 11 h, 14 h, 20 h) au lieu de toutes les 6 h ; diagnostics téléchargeables (données personnelles masquées) ; README : coût dans le tableau Énergie avec une source Linky en statistiques externes.
+
+- **0.2.2** — noms plus clairs : « Facture mensuelle TTC » devient « Dernière facture disponible TTC », « Coût du mois précédent » devient « Estimation de la prochaine facture TTC ». Les identifiants des entités existantes ne changent pas.
 - **0.2.0** — consommation HP / HC (jour, mois, mois précédent, historique sur 2 ans), coût calculé par La Belle Énergie, part des heures creuses, température, nom de l'offre, changement de tarif annoncé, historique des factures avec leur détail.
 - **0.1.0** — tarifs, prix actuel du kWh, heures creuses (capteur binaire et calendrier), factures et totaux.
 
